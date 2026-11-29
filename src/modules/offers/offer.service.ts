@@ -9,6 +9,18 @@ import {
 import { AppError } from '../../shared/middleware/error-handler';
 import { ERROR_CODES } from '../../config/constants';
 
+const PUBLIC_DETAIL_FIELDS = [
+  'id', 'unique_id', 'bank', 'source_url',
+  'title', 'category', 'card_type', 'merchant_name',
+  'merchant_location', 'canonical_merchant', 'location_scope', 'discount_percentage',
+  'valid_from', 'valid_to', 'card_eligibility', 'geo_locations',
+  'geo_status', 'db_status', 'description', 'terms',
+  'min_spend', 'max_discount', 'max_bill_value', 'installment_plans',
+  'recurrence', 'booking_required', 'booking_phone', 'pdf_terms_url',
+  'image_url', 'distance_km', 'matched_branch_name', 'matched_branch_address',
+  'created_at', 'updated_at',
+] as const;
+
 export class OfferService {
   constructor(private repository: OfferRepository = new OfferRepository()) {}
 
@@ -52,6 +64,7 @@ export class OfferService {
       );
     }
 
-    return offer;
+
+    return Object.fromEntries(PUBLIC_DETAIL_FIELDS.filter((key) => key in offer).map((key) => [key, offer[key]])) as unknown as PublicOfferDetail;
   }
 }

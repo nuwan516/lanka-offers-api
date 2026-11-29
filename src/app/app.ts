@@ -3,11 +3,7 @@ import cors from 'cors';
 import { config } from '../config/env';
 import { correlationIdMiddleware } from '../shared/middleware/correlation-id';
 import { errorHandler, AppError } from '../shared/middleware/error-handler';
-import { healthRoutes } from '../modules/health/health.routes';
-import { offerRoutes } from '../modules/offers/offer.routes';
-import { merchantRoutes } from '../modules/merchants/merchant.routes';
-import { bankRoutes } from '../modules/banks/bank.routes';
-import { imageRoutes } from '../modules/images/image.routes';
+import { registerApiRoutes } from './register-api-routes';
 
 export function createApp(): Express {
   const app = express();
@@ -20,21 +16,18 @@ export function createApp(): Express {
         if (!origin || config.corsOrigins.includes('*') || config.corsOrigins.includes(origin)) {
           callback(null, true);
         } else {
-          callback(null, true); // Permissive for read-only public endpoints
+          callback(null, true); // Permissive for public consumer endpoints
         }
       },
-      methods: ['GET', 'HEAD', 'OPTIONS'],
+      // POST allowed only for device registration + notification read receipts
+      methods: ['GET', 'HEAD', 'OPTIONS', 'POST'],
     })
   );
-  app.use(express.json());
+  app.use(express.json({ limit: '64kb' }));
   app.use(correlationIdMiddleware);
 
   // 2. Public API route modules
-  app.use('/api', healthRoutes);
-  app.use('/api', offerRoutes);
-  app.use('/api', merchantRoutes);
-  app.use('/api', bankRoutes);
-  app.use('/api', imageRoutes);
+  registerApiRoutes(app);
 
   // 3. Fallback for unhandled routes
   app.use('*', (req, _res, next) => {

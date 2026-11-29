@@ -7,7 +7,6 @@ import {
   PublicOfferDetail,
   PublicOfferSummary,
 } from './offer.types';
-import { getCachedNearby, setCachedNearby } from '../../infrastructure/cache/nearby-cache';
 import { buildNearbyOffersQuery } from './nearby-query';
 
 const PUBLIC_SUMMARY_COLUMNS = `
@@ -17,10 +16,9 @@ const PUBLIC_SUMMARY_COLUMNS = `
   geo_locations, geo_status, db_status,
   COALESCE(
     description,
-    SUBSTRING(raw_offer->'offer'->>'description' FROM 1 FOR 200),
     title
   ) AS description,
-  COALESCE(terms, raw_offer->'offer'->>'terms') AS terms,
+  terms,
   min_spend, max_discount, max_bill_value, installment_plans,
   recurrence, booking_required, booking_phone, pdf_terms_url, image_url,
   created_at, updated_at
@@ -30,13 +28,12 @@ const PUBLIC_DETAIL_COLUMNS = `
   id, unique_id, bank, source_url, title, category, card_type,
   merchant_name, merchant_location, canonical_merchant, location_scope,
   discount_percentage, valid_from, valid_to, card_eligibility,
-  geo_locations, geo_status, raw_offer, db_status,
+  geo_locations, geo_status, db_status,
   COALESCE(
     description,
-    raw_offer->'offer'->>'description',
     title
   ) AS description,
-  COALESCE(terms, raw_offer->'offer'->>'terms') AS terms,
+  terms,
   min_spend, max_discount, max_bill_value, installment_plans,
   recurrence, booking_required, booking_phone, pdf_terms_url, image_url,
   created_at, updated_at
@@ -127,8 +124,9 @@ export class OfferRepository {
   }
 
   /**
-   * Nearby discovery via legacy `locations` + PostGIS GIST.
-   * SQL lives in nearby-query.ts; optional Redis cache wraps the result.
+   * Nearby discovery via rewrite `offer_branches` + PostGIS GIST.
+   * Kept in sync by admin `syncOfferBranches` (publish / geocode / upsert).
+   * SQL lives in nearby-query.ts; Stage 1 always checks current database visibility.
    */
   public async findNearbyOffers(
     options: NearbyOffersQueryOptions
@@ -140,10 +138,6 @@ export class OfferRepository {
     );
     const offset = Math.max(options.offset ?? PAGINATION.DEFAULT_OFFSET, 0);
 
-    const cacheOpts = { ...options, radius, limit, offset };
-    const cached = await getCachedNearby(cacheOpts);
-    if (cached) return cached;
-
     const { sql, params } = buildNearbyOffersQuery(options, radius, limit, offset);
     const dataRes = await db.query<PublicOfferSummary & { total_count: number }>(sql, params);
 
@@ -154,7 +148,6 @@ export class OfferRepository {
       offset,
     };
 
-    await setCachedNearby(cacheOpts, result);
     return result;
   }
 

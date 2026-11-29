@@ -110,6 +110,20 @@ SELECT
   CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.locations', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END
 UNION ALL
 SELECT
+  'table: public.offer_branches',
+  'SELECT',
+  has_table_privilege('lanka_offers_public_api', 'public.offer_branches', 'SELECT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.offer_branches', 'SELECT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.offer_branches',
+  'INSERT',
+  has_table_privilege('lanka_offers_public_api', 'public.offer_branches', 'INSERT'),
+  false,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.offer_branches', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
   'table: public.bank_parser_rules',
   'SELECT',
   has_table_privilege('lanka_offers_public_api', 'public.bank_parser_rules', 'SELECT'),
@@ -128,4 +142,67 @@ SELECT
   'SELECT',
   has_table_privilege('lanka_offers_public_api', 'public.internal_audit', 'SELECT'),
   false,
-  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.internal_audit', 'SELECT') = false THEN 'PASS' ELSE 'FAIL' END;
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.internal_audit', 'SELECT') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.consumer_banners',
+  'SELECT',
+  has_table_privilege('lanka_offers_public_api', 'public.consumer_banners', 'SELECT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.consumer_banners', 'SELECT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.consumer_banners',
+  'INSERT',
+  has_table_privilege('lanka_offers_public_api', 'public.consumer_banners', 'INSERT'),
+  false,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.consumer_banners', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.push_notifications',
+  'SELECT',
+  has_table_privilege('lanka_offers_public_api', 'public.push_notifications', 'SELECT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.push_notifications', 'SELECT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.push_notifications',
+  'INSERT',
+  has_table_privilege('lanka_offers_public_api', 'public.push_notifications', 'INSERT'),
+  false,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.push_notifications', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.device_tokens',
+  'INSERT',
+  has_table_privilege('lanka_offers_public_api', 'public.device_tokens', 'INSERT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.device_tokens', 'INSERT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.device_tokens',
+  'UPDATE',
+  has_table_privilege('lanka_offers_public_api', 'public.device_tokens', 'UPDATE'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.device_tokens', 'UPDATE') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.device_tokens',
+  'DELETE',
+  has_table_privilege('lanka_offers_public_api', 'public.device_tokens', 'DELETE'),
+  false,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.device_tokens', 'DELETE') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.notification_reads',
+  'INSERT',
+  has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'INSERT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'INSERT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.notification_reads',
+  'DELETE',
+  has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'DELETE'),
+  false,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'DELETE') = false THEN 'PASS' ELSE 'FAIL' END;

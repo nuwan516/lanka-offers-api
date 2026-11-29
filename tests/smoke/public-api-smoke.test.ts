@@ -13,7 +13,7 @@ describe('Comprehensive Read-Only Public API Smoke Tests (Phase 12)', () => {
   const app = createApp();
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
   });
 
   describe('1. GET /api/health', () => {
@@ -172,6 +172,7 @@ describe('Comprehensive Read-Only Public API Smoke Tests (Phase 12)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.id).toBe('offer-detail-1');
+      expect(res.body).not.toHaveProperty('raw_offer');
       expect(res.body.title).toBe('Special Hotel Promotion');
     });
 

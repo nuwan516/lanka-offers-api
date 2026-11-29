@@ -127,3 +127,5 @@ lanka-offers-backend-api/
 | `GET` | `/api/banks` | List supported Sri Lankan financial institutions |
 
 Full documentation: [docs/api.md](docs/api.md) and [src/contracts/openapi.json](src/contracts/openapi.json).
+
+Nearby response caching is disabled for Stage 1, including when REDIS_URL is set. Every nearby request checks current publication and expiry in Postgres. Re-enable only with withdrawal-safe invalidation or visibility rechecking.

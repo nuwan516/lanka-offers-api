@@ -49,7 +49,9 @@ REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM lanka_offers_public_ap
 -- (Derived directly from queries in OfferRepository, MerchantRepository, BankService)
 GRANT SELECT ON TABLE public.offers TO lanka_offers_public_api;
 GRANT SELECT ON TABLE public.geo_cache TO lanka_offers_public_api;
--- Legacy production nearby: PostGIS GIST on locations.geography
+-- Rewrite nearby: PostGIS GIST on offer_branches.geom (synced by admin syncOfferBranches)
+GRANT SELECT ON TABLE public.offer_branches TO lanka_offers_public_api;
+-- Legacy locations kept for transitional cutover tooling only (not used by nearby SQL)
 GRANT SELECT ON TABLE public.locations TO lanka_offers_public_api;
 
 -- Step 5: Explicitly deny any mutation permissions (defense in depth)

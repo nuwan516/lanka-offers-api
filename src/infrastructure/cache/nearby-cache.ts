@@ -1,17 +1,6 @@
 /**
- * Redis cache for nearby offers queries.
- *
- * Cache key: rounded lat/lng (~100m), radius, filters, pagination.
- * TTL: 5–10 minutes (default 420s). Nearby results are approximate enough
- * that short-lived staleness is acceptable.
- *
- * Invalidation strategy:
- * - Primary: TTL expiry (safe default; no cross-service coupling required).
- * - Optional: call invalidateNearbyCache() after publish/geo updates when
- *   REDIS_URL is shared with the admin API (pattern: nearby:v1:*).
- * - Optional: bump NEARBY_CACHE_VERSION env to flush logically without SCAN.
- *
- * REDIS_URL unset → cache is a no-op (queries hit Postgres directly).
+ * Stage 1 response caching is disabled until withdrawal-safe invalidation exists.
+ * Keep key helpers for the future cache; REDIS_URL alone never enables responses.
  */
 
 import { config } from '../../config/env';
@@ -25,11 +14,14 @@ type RedisLike = {
   quit(): Promise<void>;
 };
 
+const NEARBY_RESPONSE_CACHE_ENABLED = false;
+
 let redisClient: RedisLike | null | undefined;
 let redisInitFailed = false;
 
 async function getRedis(): Promise<RedisLike | null> {
-  if (!config.redisUrl || redisInitFailed) return null;
+  // Stage 1: publication can be withdrawn at any time; TTL alone is unsafe.
+  if (!NEARBY_RESPONSE_CACHE_ENABLED || !config.redisUrl || redisInitFailed) return null;
   if (redisClient !== undefined) return redisClient;
 
   try {

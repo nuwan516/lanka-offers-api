@@ -12,7 +12,7 @@ jest.mock('../../src/infrastructure/cache/nearby-cache', () => ({
   setCachedNearby: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () => {
+describe('Geospatial Query Correctness (offer_branches + PostGIS GIST)', () => {
   let repository: OfferRepository;
 
   beforeEach(() => {
@@ -20,8 +20,8 @@ describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () =>
     jest.clearAllMocks();
   });
 
-  describe('A1: PostGIS ST_DWithin on locations.geography', () => {
-    it('uses ST_DWithin on locations.geography and does not use offer_branches / Haversine / bbox', async () => {
+  describe('A1: PostGIS ST_DWithin on offer_branches.geom', () => {
+    it('uses ST_DWithin on offer_branches and does not use legacy locations / Haversine / bbox', async () => {
       (db.query as jest.Mock).mockResolvedValueOnce({ rows: [] });
 
       await repository.findNearbyOffers({
@@ -33,19 +33,17 @@ describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () =>
       const [dataCall] = (db.query as jest.Mock).mock.calls;
       const sql = dataCall[0] as string;
 
-      expect(sql).toContain('ST_DWithin(l.geography');
+      expect(sql).toContain('ST_DWithin(b.geom');
       expect(sql).toContain('ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography');
       expect(sql).toContain('$3 * 1000.0');
-      expect(sql).toContain('FROM locations l');
-      expect(sql).toContain('o.is_in_production = true');
-      expect(sql).toContain("o.status = 'active'");
-      expect(sql).not.toContain('offer_branches');
+      expect(sql).toContain('FROM offer_branches b');
+      expect(sql).toContain("o.db_status = 'PUBLISHED'");
+      expect(sql).toContain("o.location_scope NOT IN ('ONLINE', 'UNRESOLVED')");
+      expect(sql).not.toContain('FROM locations l');
+      expect(sql).not.toContain('o.is_in_production');
       expect(sql).not.toContain('6371 * acos');
       expect(sql).not.toContain('jsonb_array_elements');
       expect(sql).not.toContain('branch_lat BETWEEN ($1 - ($3 / 111.0))');
-      // Response aliases db_status='PUBLISHED'; filter uses legacy is_in_production.
-      expect(sql).not.toContain('o.db_status');
-      expect(sql).toContain("'PUBLISHED'::text AS db_status");
     });
   });
 
@@ -103,7 +101,7 @@ describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () =>
       expect(dataSql).toContain('ORDER BY distance_km ASC, id ASC');
     });
 
-    it('filters bank via LOWER(offers.source) for legacy uppercase bank codes', async () => {
+    it('filters bank via offers.bank for rewrite schema', async () => {
       (db.query as jest.Mock).mockResolvedValueOnce({ rows: [] });
 
       await repository.findNearbyOffers({
@@ -113,11 +111,11 @@ describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () =>
       });
 
       const [sql, params] = (db.query as jest.Mock).mock.calls[0];
-      expect(sql).toContain('LOWER(o.source) = $4');
+      expect(sql).toContain('o.bank = $4');
       expect(params).toEqual([6.9271, 79.8612, 25, 'hnb', 50, 0]);
     });
 
-    it('does not reference rewrite location_scope filters (legacy has none)', async () => {
+    it('excludes NATIONWIDE by default and includes it when includeNationwide=true', async () => {
       (db.query as jest.Mock).mockResolvedValueOnce({ rows: [] });
 
       await repository.findNearbyOffers({
@@ -127,9 +125,19 @@ describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () =>
         includeNationwide: false,
       });
 
-      const dataSql = (db.query as jest.Mock).mock.calls[0][0] as string;
-      expect(dataSql).not.toContain('o.location_scope NOT IN');
-      expect(dataSql).not.toContain("'NATIONWIDE'");
+      const defaultSql = (db.query as jest.Mock).mock.calls[0][0] as string;
+      expect(defaultSql).toContain("o.location_scope <> 'NATIONWIDE'");
+
+      (db.query as jest.Mock).mockResolvedValueOnce({ rows: [] });
+      await repository.findNearbyOffers({
+        lat: 6.0535,
+        lng: 80.221,
+        includeNationwide: true,
+      });
+
+      const includeSql = (db.query as jest.Mock).mock.calls[1][0] as string;
+      expect(includeSql).not.toContain("o.location_scope <> 'NATIONWIDE'");
+      expect(includeSql).toContain("o.location_scope NOT IN ('ONLINE', 'UNRESOLVED')");
     });
 
     it('relies on geography spheroid math (no polar cos clamp)', async () => {
@@ -144,7 +152,7 @@ describe('Geospatial Query Correctness (legacy locations + PostGIS GIST)', () =>
       const dataSql = (db.query as jest.Mock).mock.calls[0][0] as string;
       expect(dataSql).not.toContain('least(89.0, greatest(-89.0, $1))');
       expect(dataSql).toContain('ST_DWithin');
-      expect(dataSql).toContain('l.geography');
+      expect(dataSql).toContain('b.geom');
     });
   });
 });

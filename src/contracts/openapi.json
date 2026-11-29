@@ -116,6 +116,86 @@
           }
         }
       }
+    },
+    "/api/banners/active": {
+      "get": {
+        "summary": "Active seasonal banners for the current date window",
+        "parameters": [
+          {
+            "name": "placement",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["homepage-hero", "top-bar", "mobile-drawer", "offers-list", "offer-detail"],
+              "default": "homepage-hero"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active banners",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ActiveBannersResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "summary": "Recent sent push notifications (optional per-device read state)",
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 50, "maximum": 100 } },
+          { "name": "token", "in": "query", "schema": { "type": "string" }, "description": "FCM device token (alt: X-Device-Token header)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification list",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationsListResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/{id}/read": {
+      "post": {
+        "summary": "Mark a notification as read for an anonymous device token",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "204": { "description": "Marked read" },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+    "/api/devices/register": {
+      "post": {
+        "summary": "Register or refresh an anonymous FCM device token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RegisterDeviceRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Registered device",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RegisterDeviceResponse" }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -181,20 +261,31 @@
             "type": ["string", "null"],
             "description": "Public API-relative URL for the approved, content-addressed image"
           },
+          "description": { "type": ["string", "null"] },
+          "terms": { "type": ["string", "null"] },
+          "min_spend": { "type": ["number", "null"] },
+          "max_discount": {
+            "type": ["number", "null"],
+            "description": "Discount amount cap — not a maximum transaction value"
+          },
+          "max_bill_value": {
+            "type": ["number", "null"],
+            "description": "Maximum bill / transaction value when stated by the bank"
+          },
+          "installment_plans": { "nullable": true, "description": "JSON installment plan payload when present" },
+          "recurrence": { "nullable": true },
+          "booking_required": { "type": ["boolean", "null"] },
+          "booking_phone": { "type": ["string", "null"] },
+          "pdf_terms_url": { "type": ["string", "null"] },
           "created_at": { "type": "string", "format": "date-time" },
           "updated_at": { "type": "string", "format": "date-time" }
         }
       },
       "PublicOfferDetail": {
         "allOf": [
-          { "$ref": "#/components/schemas/PublicOfferSummary" },
-          {
-            "type": "object",
-            "properties": {
-              "raw_offer": { "type": "object" }
-            }
-          }
-        ]
+          { "$ref": "#/components/schemas/PublicOfferSummary" }
+        ],
+        "description": "Same public fields as summary; never includes raw_offer, manual_override, or pending_candidate"
       },
       "PaginatedOffers": {
         "type": "object",
@@ -240,6 +331,73 @@
               "correlationId": { "type": "string" }
             }
           }
+        }
+      },
+      "PublicBanner": {
+        "type": "object",
+        "required": ["id", "title", "placement", "priority"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "subtitle": { "type": ["string", "null"] },
+          "imageUrl": { "type": ["string", "null"] },
+          "ctaText": { "type": ["string", "null"] },
+          "ctaUrl": { "type": ["string", "null"] },
+          "placement": { "type": "string" },
+          "priority": { "type": "integer" },
+          "targetAudience": { "type": ["string", "null"] }
+        }
+      },
+      "ActiveBannersResponse": {
+        "type": "object",
+        "required": ["items", "total"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PublicBanner" } },
+          "total": { "type": "integer" }
+        }
+      },
+      "PublicNotification": {
+        "type": "object",
+        "required": ["id", "title", "body", "audienceType", "audienceValues", "read"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "imageUrl": { "type": ["string", "null"] },
+          "deepLink": { "type": ["string", "null"] },
+          "audienceType": { "type": "string", "enum": ["all", "banks", "categories"] },
+          "audienceValues": { "type": "array", "items": { "type": "string" } },
+          "sentAt": { "type": ["string", "null"], "format": "date-time" },
+          "read": { "type": "boolean" }
+        }
+      },
+      "NotificationsListResponse": {
+        "type": "object",
+        "required": ["items", "total"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PublicNotification" } },
+          "total": { "type": "integer" }
+        }
+      },
+      "RegisterDeviceRequest": {
+        "type": "object",
+        "required": ["token", "platform"],
+        "properties": {
+          "token": { "type": "string" },
+          "platform": { "type": "string", "enum": ["web", "android", "ios"] },
+          "topics": { "type": "array", "items": { "type": "string" } },
+          "locale": { "type": ["string", "null"] }
+        }
+      },
+      "RegisterDeviceResponse": {
+        "type": "object",
+        "required": ["id", "platform", "topics", "lastSeenAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "platform": { "type": "string", "enum": ["web", "android", "ios"] },
+          "topics": { "type": "array", "items": { "type": "string" } },
+          "locale": { "type": ["string", "null"] },
+          "lastSeenAt": { "type": "string", "format": "date-time" }
         }
       }
     }

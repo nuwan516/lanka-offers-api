@@ -67,9 +67,7 @@ export interface PublicOfferSummary {
   updated_at: string;
 }
 
-export interface PublicOfferDetail extends PublicOfferSummary {
-  raw_offer?: Record<string, unknown>;
-}
+export type PublicOfferDetail = PublicOfferSummary;
 
 export interface OfferListQueryOptions {
   bank?: string;

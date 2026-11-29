@@ -91,14 +91,8 @@ describe('Public API Contract Compliance Tests', () => {
     }
   });
 
-  it('should ensure PublicOfferDetail preserves optional raw_offer for consumer audit transparency', () => {
-    const detailOffer: PublicOfferDetail = {
-      ...mockPublicOffer,
-      raw_offer: {
-        raw_text: 'Original bank page copy',
-      },
-    };
-    expect(detailOffer.raw_offer).toBeDefined();
-    expect(detailOffer.id).toBe(mockPublicOffer.id);
+  it('keeps the detail contract limited to consumer fields', () => {
+    const detailOffer: PublicOfferDetail = { ...mockPublicOffer };
+    expect(detailOffer).not.toHaveProperty('raw_offer');
   });
 });

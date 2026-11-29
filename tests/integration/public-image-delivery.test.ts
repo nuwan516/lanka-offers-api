@@ -3,19 +3,22 @@ import os from 'os';
 import path from 'path';
 import request from 'supertest';
 import { createApp } from '../../src/app/app';
+import { config } from '../../src/config/env';
 import { db } from '../../src/infrastructure/db/db-client';
 
 describe('public immutable image delivery', () => {
   const key = `${'a'.repeat(64)}.png`;
   let storageDir: string;
+  const originalStorageDir = config.imageStorageDir;
 
   beforeAll(async () => {
     storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lanka-public-images-'));
-    process.env.IMAGE_STORAGE_DIR = storageDir;
+    config.imageStorageDir = storageDir;
     await fs.writeFile(path.join(storageDir, key), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   });
 
   afterAll(async () => {
+    config.imageStorageDir = originalStorageDir;
     jest.restoreAllMocks();
     await fs.rm(storageDir, { recursive: true, force: true });
   });

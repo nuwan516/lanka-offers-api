@@ -90,7 +90,7 @@ describe('OfferRepository Unit Tests', () => {
 
 
   describe('findNearbyOffers', () => {
-    it('should query legacy locations with PostGIS ST_DWithin and order by distance_km ASC', async () => {
+    it('should query offer_branches with PostGIS ST_DWithin and order by distance_km ASC', async () => {
       (db.query as jest.Mock).mockResolvedValueOnce({
         rows: [{ id: 'offer-1', title: 'Nearby Offer', distance_km: 1.2, total_count: 1 }],
       });
@@ -113,19 +113,19 @@ describe('OfferRepository Unit Tests', () => {
       const firstCallArgs = (db.query as jest.Mock).mock.calls[0];
       const sql = firstCallArgs[0];
       const params = firstCallArgs[1];
-      expect(sql).toContain('ST_DWithin(l.geography');
-      expect(sql).toContain('FROM locations l');
-      expect(sql).toContain('o.is_in_production = true');
+      expect(sql).toContain('ST_DWithin(b.geom');
+      expect(sql).toContain('FROM offer_branches b');
+      expect(sql).toContain("o.db_status = 'PUBLISHED'");
       expect(sql).toContain('ORDER BY distance_km ASC, id ASC');
-      expect(sql).not.toContain('offer_branches');
+      expect(sql).not.toContain('FROM locations l');
       expect(sql).not.toContain('6371 * acos');
       expect(sql).not.toContain('jsonb_array_elements');
-      expect(sql).toContain('LOWER(o.source) = $4');
+      expect(sql).toContain('o.bank = $4');
       expect(sql).toContain('o.category ILIKE $5');
       expect(params).toEqual([6.9271, 79.8612, 15, 'hnb', 'dining', '%keells%', 10, 0]);
     });
 
-    it('keeps includeNationwide API-compatible without rewrite location_scope filters', async () => {
+    it('honors includeNationwide against rewrite location_scope', async () => {
       (db.query as jest.Mock).mockResolvedValueOnce({ rows: [] });
 
       await repository.findNearbyOffers({
@@ -136,8 +136,9 @@ describe('OfferRepository Unit Tests', () => {
 
       const firstCallArgs = (db.query as jest.Mock).mock.calls[0];
       const sql = firstCallArgs[0];
-      expect(sql).toContain('FROM locations l');
-      expect(sql).not.toContain('o.location_scope NOT IN');
+      expect(sql).toContain('FROM offer_branches b');
+      expect(sql).toContain("o.location_scope NOT IN ('ONLINE', 'UNRESOLVED')");
+      expect(sql).not.toContain("o.location_scope <> 'NATIONWIDE'");
     });
   });
 
@@ -172,3 +173,16 @@ describe('OfferRepository Unit Tests', () => {
   });
 });
 
+
+
+describe('Stage 1 nearby withdrawal freshness', () => {
+  it('queries publication again after withdrawal instead of returning a cached row', async () => {
+    const repository = new OfferRepository();
+    (db.query as jest.Mock).mockReset()
+      .mockResolvedValueOnce({ rows: [{ id: 'published', total_count: 1 }] })
+      .mockResolvedValueOnce({ rows: [] });
+    expect((await repository.findNearbyOffers({ lat: 6.9, lng: 79.8 })).items).toHaveLength(1);
+    expect((await repository.findNearbyOffers({ lat: 6.9, lng: 79.8 })).items).toEqual([]);
+    expect(db.query).toHaveBeenCalledTimes(2);
+  });
+});
