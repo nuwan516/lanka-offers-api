@@ -8,6 +8,7 @@ import {
 } from './offer.types';
 import { AppError } from '../../shared/middleware/error-handler';
 import { ERROR_CODES } from '../../config/constants';
+import { assertBankOnlyOffer, enrichPublicOffer, enrichPublicOffers } from './offer-public-fields';
 
 const PUBLIC_DETAIL_FIELDS = [
   'id', 'unique_id', 'bank', 'source_url',
@@ -19,13 +20,17 @@ const PUBLIC_DETAIL_FIELDS = [
   'recurrence', 'booking_required', 'booking_phone', 'pdf_terms_url',
   'image_url', 'distance_km', 'matched_branch_name', 'matched_branch_address',
   'created_at', 'updated_at',
+  'source_type', 'discount_qualifier', 'location_precision',
 ] as const;
 
 export class OfferService {
   constructor(private repository: OfferRepository = new OfferRepository()) {}
 
   public async getPublishedOffers(options: OfferListQueryOptions): Promise<PaginatedResult<PublicOfferSummary>> {
-    return this.repository.findPublishedOffers(options);
+    const page = await this.repository.findPublishedOffers(options);
+    const items = enrichPublicOffers(page.items);
+    for (const item of items) assertBankOnlyOffer(item);
+    return { ...page, items };
   }
 
   public async getNearbyOffers(options: NearbyOffersQueryOptions): Promise<PaginatedResult<PublicOfferSummary>> {
@@ -46,7 +51,10 @@ export class OfferService {
       );
     }
 
-    return this.repository.findNearbyOffers(options);
+    const page = await this.repository.findNearbyOffers(options);
+    const items = enrichPublicOffers(page.items);
+    for (const item of items) assertBankOnlyOffer(item);
+    return { ...page, items };
   }
 
   public async getPublishedOfferById(idOrUniqueId: string): Promise<PublicOfferDetail> {
@@ -64,7 +72,10 @@ export class OfferService {
       );
     }
 
-
-    return Object.fromEntries(PUBLIC_DETAIL_FIELDS.filter((key) => key in offer).map((key) => [key, offer[key]])) as unknown as PublicOfferDetail;
+    const enriched = enrichPublicOffer(offer);
+    assertBankOnlyOffer(enriched);
+    return Object.fromEntries(
+      PUBLIC_DETAIL_FIELDS.filter((key) => key in enriched).map((key) => [key, enriched[key as keyof typeof enriched]])
+    ) as unknown as PublicOfferDetail;
   }
 }

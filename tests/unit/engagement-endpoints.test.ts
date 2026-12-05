@@ -97,4 +97,30 @@ describe('Engagement endpoints (banners + notifications + devices)', () => {
     expect(res.body.items[0].title).toBe('New offers');
     expect(res.body.items[0].read).toBe(false);
   });
+
+  it('GET /api/submit-offer-prompt returns show=false when disabled', async () => {
+    (db.query as jest.Mock)
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            enabled: false,
+            threshold: 100000,
+            threshold_metric: 'published_offer_count',
+            manual_traction_score: 0,
+            title: 'Promote your offer with us',
+            body: 'Tell us about your promotion.',
+            cta_text: 'Submit your offer',
+            cta_url: 'https://example.com/submit',
+            cooldown_days: 14,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [{ count: '73' }] });
+
+    const res = await request(app).get('/api/submit-offer-prompt');
+    expect(res.status).toBe(200);
+    expect(res.body.show).toBe(false);
+    expect(res.body.currentValue).toBe(73);
+    expect(res.headers['cache-control']).toMatch(/max-age=60/);
+  });
 });

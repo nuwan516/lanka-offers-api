@@ -1,4 +1,8 @@
 import { PublicOfferSummary, PublicOfferDetail } from '../../src/modules/offers/offer.types';
+import {
+  assertBankOnlyOffer,
+  enrichPublicOffer,
+} from '../../src/modules/offers/offer-public-fields';
 
 describe('Public API Contract Compliance Tests', () => {
   // Mobile app field dependency checklist based on Flutter OfferModel
@@ -38,7 +42,7 @@ describe('Public API Contract Compliance Tests', () => {
     'validation_diagnostics',
   ];
 
-  const mockPublicOffer: PublicOfferSummary = {
+  const mockPublicOffer: PublicOfferSummary = enrichPublicOffer({
     id: 'e1d88a10-2b12-4293-8086-5d66faee8d61',
     unique_id: 'hnb-dining-101',
     bank: 'hnb',
@@ -72,7 +76,7 @@ describe('Public API Contract Compliance Tests', () => {
     db_status: 'PUBLISHED',
     created_at: '2026-10-01T00:00:00Z',
     updated_at: '2026-10-02T12:00:00Z',
-  };
+  });
 
   it('should guarantee all required mobile consumer fields are present in PublicOfferSummary', () => {
     for (const field of requiredMobileFields) {
@@ -94,5 +98,22 @@ describe('Public API Contract Compliance Tests', () => {
   it('keeps the detail contract limited to consumer fields', () => {
     const detailOffer: PublicOfferDetail = { ...mockPublicOffer };
     expect(detailOffer).not.toHaveProperty('raw_offer');
+  });
+
+  it('keeps /api/offers bank-only: source_type BANK and required bank identity', () => {
+    expect(mockPublicOffer.source_type).toBe('BANK');
+    expect(mockPublicOffer.bank).toBeTruthy();
+    expect(mockPublicOffer.discount_qualifier).toBeDefined();
+    expect(mockPublicOffer.location_precision).toBe('NATIONWIDE');
+    expect(() => assertBankOnlyOffer(mockPublicOffer)).not.toThrow();
+  });
+
+  it('never allows non-bank source_type on the public offer contract', () => {
+    expect(() =>
+      assertBankOnlyOffer({
+        ...mockPublicOffer,
+        source_type: 'MERCHANT' as 'BANK',
+      })
+    ).toThrow(/BANK/i);
   });
 });

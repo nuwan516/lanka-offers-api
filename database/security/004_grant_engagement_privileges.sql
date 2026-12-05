@@ -3,7 +3,7 @@
 -- Purpose:   Grant carefully scoped privileges for banners + push engagement
 -- Role:      lanka_offers_public_api
 --
--- SELECT: consumer_banners, push_notifications
+-- SELECT: consumer_banners, push_notifications, submit_offer_prompt_config
 -- INSERT/UPDATE: device_tokens
 -- INSERT: notification_reads
 -- NEVER grant mutation on offers / scraper / audit tables.
@@ -13,6 +13,11 @@
 GRANT SELECT ON TABLE public.consumer_banners TO lanka_offers_public_api;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
   ON TABLE public.consumer_banners FROM lanka_offers_public_api;
+
+-- Submit-offer prompt config (read-only public)
+GRANT SELECT ON TABLE public.submit_offer_prompt_config TO lanka_offers_public_api;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON TABLE public.submit_offer_prompt_config FROM lanka_offers_public_api;
 
 -- Push notification campaigns (read-only public)
 GRANT SELECT ON TABLE public.push_notifications TO lanka_offers_public_api;

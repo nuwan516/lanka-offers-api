@@ -30,6 +30,14 @@ export interface RecurrenceDto {
   description?: string;
 }
 
+/** Content taxonomy for public discovery. `/api/offers` is always BANK. */
+export type OfferSourceType = 'BANK';
+
+export type DiscountQualifier = 'EXACT' | 'UP_TO' | 'UNSPECIFIED';
+
+/** Coarse pin/place precision for clients — never invent BRANCH for ONLINE. */
+export type LocationPrecision = 'BRANCH' | 'AREA' | 'ONLINE' | 'NATIONWIDE';
+
 export interface PublicOfferSummary {
   id: string;
   unique_id: string;
@@ -65,6 +73,12 @@ export interface PublicOfferSummary {
   matched_branch_address?: string | null;
   created_at: string;
   updated_at: string;
+  /** Additive: always BANK on this endpoint. */
+  source_type?: OfferSourceType;
+  /** Additive: EXACT | UP_TO from bank wording, else UNSPECIFIED. */
+  discount_qualifier?: DiscountQualifier;
+  /** Additive: BRANCH | AREA | ONLINE | NATIONWIDE. */
+  location_precision?: LocationPrecision;
 }
 
 export type PublicOfferDetail = PublicOfferSummary;
