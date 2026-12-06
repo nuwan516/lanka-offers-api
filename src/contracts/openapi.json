@@ -143,6 +143,21 @@
         }
       }
     },
+    "/api/site-effects": {
+      "get": {
+        "summary": "Active seasonal homepage overlay preset (snow, sparkle, …)",
+        "responses": {
+          "200": {
+            "description": "Evaluated site effect for clients",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PublicSiteEffect" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notifications": {
       "get": {
         "summary": "Recent sent push notifications (optional per-device read state)",
@@ -354,6 +369,20 @@
         "properties": {
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/PublicBanner" } },
           "total": { "type": "integer" }
+        }
+      },
+      "PublicSiteEffect": {
+        "type": "object",
+        "required": ["show", "effectType", "intensity", "scope"],
+        "properties": {
+          "show": { "type": "boolean" },
+          "effectType": {
+            "type": "string",
+            "enum": ["none", "snow", "sparkle", "confetti", "hearts", "lanterns"]
+          },
+          "intensity": { "type": "string", "enum": ["low", "medium", "high"] },
+          "scope": { "type": "string", "enum": ["homepage", "sitewide"] },
+          "label": { "type": ["string", "null"] }
         }
       },
       "PublicNotification": {

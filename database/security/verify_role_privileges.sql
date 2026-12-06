@@ -205,4 +205,18 @@ SELECT
   'DELETE',
   has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'DELETE'),
   false,
-  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'DELETE') = false THEN 'PASS' ELSE 'FAIL' END;
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.notification_reads', 'DELETE') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.site_effects_config',
+  'SELECT',
+  has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'SELECT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'SELECT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.site_effects_config',
+  'INSERT',
+  has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'INSERT'),
+  false,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END;

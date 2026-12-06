@@ -7,6 +7,7 @@ import { imageRoutes } from '../modules/images/image.routes';
 import { bannerRoutes } from '../modules/banners/banner.routes';
 import { notificationRoutes } from '../modules/notifications/notification.routes';
 import { submitOfferRoutes } from '../modules/engagement/submit-offer.routes';
+import { siteEffectsRoutes } from '../modules/engagement/site-effects.routes';
 import { discoveryRoutes } from '../modules/discovery/discovery.routes';
 
 /**
@@ -22,5 +23,6 @@ export function registerApiRoutes(app: Express): void {
   app.use('/api', bannerRoutes);
   app.use('/api', notificationRoutes);
   app.use('/api', submitOfferRoutes);
+  app.use('/api', siteEffectsRoutes);
   app.use('/api', discoveryRoutes);
 }

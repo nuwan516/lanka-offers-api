@@ -6,6 +6,75 @@ export type LocationPrecision = 'BRANCH' | 'AREA' | 'ONLINE' | 'NATIONWIDE';
 
 const UP_TO_PERCENT = /\bup\s*to\s+(?:rs\.?\s*)?(\d+(?:\.\d+)?)\s*%/gi;
 
+type RawGeo = GeoLocationDto & {
+  latitude?: number | string;
+  longitude?: number | string;
+  branchName?: string;
+  formattedAddress?: string;
+  originalAddress?: string;
+};
+
+function asFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : undefined;
+  }
+  return undefined;
+}
+
+function asTrimmedString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/**
+ * Admin/geo pipeline stores latitude/longitude/branchName/formattedAddress.
+ * Public clients expect GeoLocationDto keys (lat/lng/name/address).
+ */
+export function normalizeGeoLocations(raw: unknown): GeoLocationDto[] {
+  if (!Array.isArray(raw)) return [];
+  const out: GeoLocationDto[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const loc = item as RawGeo;
+    const lat = asFiniteNumber(loc.lat ?? loc.latitude);
+    const lng = asFiniteNumber(loc.lng ?? loc.longitude);
+    if (lat === undefined || lng === undefined) continue;
+    const name =
+      asTrimmedString(loc.name) ??
+      asTrimmedString(loc.branchName) ??
+      asTrimmedString(loc.city) ??
+      asTrimmedString(loc.district);
+    const address =
+      asTrimmedString(loc.address) ??
+      asTrimmedString(loc.formattedAddress) ??
+      asTrimmedString(loc.originalAddress);
+    out.push({
+      lat,
+      lng,
+      name,
+      address,
+      district: asTrimmedString(loc.district),
+      city: asTrimmedString(loc.city),
+      confidence: asFiniteNumber(loc.confidence),
+    });
+  }
+  return out;
+}
+
+/** Long T&C dumps sometimes land in merchant_location — not a place label. */
+export function isPollutedLocationText(value: string | null | undefined): boolean {
+  if (!value) return false;
+  const text = value.trim();
+  // Real outlets are short; bank T&C dumps are long and self-identifying.
+  if (text.length < 100) return false;
+  return /terms\s*(and|&)\s*conditions|installment\s+plan|promotional\s+period|card\s+member/i.test(
+    text
+  );
+}
+
 function parseDiscountNumber(value?: string | null): number | null {
   if (!value) return null;
   const num = parseFloat(value);
@@ -69,17 +138,69 @@ export function deriveLocationPrecision(
   return 'AREA';
 }
 
+/** Recover installment months from title/description when structured plans are empty. */
+export function deriveInstallmentPlansFromText(
+  ...texts: Array<string | null | undefined>
+): Array<{ months: number; interestRate: number; description: string }> {
+  const blob = texts.filter(Boolean).join(' ');
+  if (!blob.trim()) return [];
+  const zeroInterest = /\b0\s*%/.test(blob) || /\binterest[\s-]?free\b/i.test(blob);
+  const months = new Set<number>();
+  const patterns = [
+    /\bup\s*to\s*0?(\d{1,2})\s*months?\b/gi,
+    /\b0?(\d{1,2})\s*(?:&\s*|,\s*|\/\s*|and\s+)?0?(\d{1,2})?\s*months?\b/gi,
+    /\b0?(\d{1,2})\s*[-\/]\s*0?(\d{1,2})\s*months?\b/gi,
+  ];
+  for (const re of patterns) {
+    for (const match of blob.matchAll(re)) {
+      for (let i = 1; i < match.length; i++) {
+        const n = Number(match[i]);
+        if (Number.isFinite(n) && n >= 2 && n <= 60) months.add(n);
+      }
+    }
+  }
+  return [...months]
+    .sort((a, b) => a - b)
+    .map((m) => ({
+      months: m,
+      interestRate: zeroInterest ? 0 : 0,
+      description: zeroInterest
+        ? `${m} months 0% installments`
+        : `${m} months installments`,
+    }));
+}
+
 /** Additive public fields — bank offers only; never invent other source types. */
 export function enrichPublicOffer<T extends PublicOfferSummary>(offer: T): T {
+  const geo_locations = normalizeGeoLocations(offer.geo_locations);
+  const pollutedLocation = isPollutedLocationText(offer.merchant_location);
+  const terms =
+    asTrimmedString(offer.terms) ??
+    (pollutedLocation ? asTrimmedString(offer.merchant_location) : undefined) ??
+    offer.terms ??
+    null;
+  const merchant_location = pollutedLocation ? null : offer.merchant_location;
+  const existingPlans = Array.isArray(offer.installment_plans)
+    ? offer.installment_plans
+    : [];
+  const installment_plans =
+    existingPlans.length > 0
+      ? existingPlans
+      : deriveInstallmentPlansFromText(offer.title, offer.description);
+
   return {
     ...offer,
+    geo_locations,
+    merchant_location,
+    terms,
+    installment_plans,
     source_type: 'BANK',
     discount_qualifier: deriveDiscountQualifier(
       offer.discount_percentage,
       offer.title,
       offer.description
     ),
-    location_precision: deriveLocationPrecision(offer.location_scope, offer.geo_locations),
+    location_precision: deriveLocationPrecision(offer.location_scope, geo_locations),
   };
 }
 

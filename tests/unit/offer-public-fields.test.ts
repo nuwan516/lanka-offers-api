@@ -3,6 +3,8 @@ import {
   deriveDiscountQualifier,
   deriveLocationPrecision,
   enrichPublicOffer,
+  isPollutedLocationText,
+  normalizeGeoLocations,
 } from '../../src/modules/offers/offer-public-fields';
 import type { PublicOfferSummary } from '../../src/modules/offers/offer.types';
 
@@ -70,5 +72,64 @@ describe('offer public additive fields', () => {
         source_type: 'MERCHANT' as 'BANK',
       })
     ).toThrow(/source_type must be BANK/i);
+  });
+
+  it('normalizes admin geo keys to public lat/lng/name/address', () => {
+    const geos = normalizeGeoLocations([
+      {
+        latitude: 6.891,
+        longitude: 79.902,
+        branchName: 'Suriyage Bike Shop',
+        formattedAddress: 'No. 555, Kotte Road, Pitakotte',
+      },
+    ]);
+    expect(geos).toEqual([
+      {
+        lat: 6.891,
+        lng: 79.902,
+        name: 'Suriyage Bike Shop',
+        address: 'No. 555, Kotte Road, Pitakotte',
+        district: undefined,
+        city: undefined,
+        confidence: undefined,
+      },
+    ]);
+  });
+
+  it('moves polluted merchant_location into terms and marks BRANCH from admin geos', () => {
+    const enriched = enrichPublicOffer(
+      baseOffer({
+        location_scope: 'EXPLICIT_BRANCH',
+        merchant_location:
+          'Sri Jayawardenepura Kotte HNB INSTALLMENT PROMOTION TERMS AND CONDITIONS: The card member may perform purchases and convert to installment plan within 5 calendar days.',
+        terms: null,
+        geo_locations: [
+          {
+            // @ts-expect-error admin-shaped payload
+            latitude: 6.891,
+            longitude: 79.902,
+            branchName: 'Suriyage Bike Shop',
+            formattedAddress: 'No. 555, Kotte Road, Pitakotte',
+          },
+        ] as PublicOfferSummary['geo_locations'],
+      })
+    );
+    expect(isPollutedLocationText(enriched.merchant_location)).toBe(false);
+    expect(enriched.merchant_location).toBeNull();
+    expect(enriched.terms).toMatch(/TERMS AND CONDITIONS/i);
+    expect(enriched.geo_locations[0]?.address).toMatch(/Kotte Road/i);
+    expect(enriched.location_precision).toBe('BRANCH');
+  });
+
+  it('derives installment plans from title/description when plans are empty', () => {
+    const enriched = enrichPublicOffer(
+      baseOffer({
+        title: 'Up to 06 months 0% installments at Suriyage Bike Shop',
+        description: '0% + 03 ,06 months installment plans for transactions above Rs.10,000',
+        installment_plans: [],
+      })
+    );
+    expect(enriched.installment_plans?.map((p) => p.months).sort()).toEqual([3, 6]);
+    expect(enriched.installment_plans?.[0]?.description).toMatch(/0%/);
   });
 });
