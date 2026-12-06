@@ -49,6 +49,10 @@ export interface PublicOfferSummary {
   merchant_name: string | null;
   merchant_location: string | null;
   canonical_merchant: string | null;
+  /** Linked shop/brand entity (nullable until backfilled). */
+  merchant_id?: string | null;
+  merchant_logo_url?: string | null;
+  bank_logo_url?: string | null;
   location_scope: string | null;
   discount_percentage: string | null;
   valid_from: string | null;

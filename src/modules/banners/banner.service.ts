@@ -5,6 +5,7 @@ import {
   BANNER_PLACEMENTS,
   type ActiveBannersResponse,
   type BannerPlacement,
+  type PublicBanner,
 } from './banner.types';
 
 export class BannerService {
@@ -25,7 +26,22 @@ export class BannerService {
       placement = 'homepage-hero';
     }
 
-    const items = await this.repository.listActive(placement);
+    const rows = await this.repository.listActive(placement);
+    const items: PublicBanner[] = [];
+
+    for (const row of rows) {
+      if (row.banner_type === 'FEATURED_OFFERS' && row.featured_mode) {
+        const offers = await this.repository.resolveFeaturedOffers(
+          row.featured_mode,
+          row.featured_offer_ids ?? [],
+          row.featured_limit ?? 5
+        );
+        items.push(this.repository.mapBannerWithOffers(row, offers));
+      } else {
+        items.push(this.repository.mapBannerWithOffers(row, []));
+      }
+    }
+
     return { items, total: items.length };
   }
 }

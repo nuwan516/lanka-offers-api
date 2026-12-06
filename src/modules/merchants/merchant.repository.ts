@@ -1,7 +1,10 @@
 import { db } from '../../infrastructure/db/db-client';
 
 export interface MerchantSummaryDto {
+  id: string | null;
+  slug: string | null;
   name: string;
+  logo_url: string | null;
   category: string | null;
   offer_count: number;
   banks: string[];
@@ -11,17 +14,54 @@ export interface MerchantSummaryDto {
 export class MerchantRepository {
   public async getMerchantSummaries(): Promise<MerchantSummaryDto[]> {
     const sql = `
-      SELECT
-        COALESCE(canonical_merchant, merchant_name) AS name,
-        category,
-        COUNT(*)::int AS offer_count,
-        ARRAY_AGG(DISTINCT bank ORDER BY bank) AS banks,
-        ARRAY_REMOVE(ARRAY_AGG(DISTINCT merchant_name), COALESCE(canonical_merchant, merchant_name)) AS aliases
-      FROM offers
-      WHERE db_status = 'PUBLISHED'
-        AND (valid_to IS NULL OR valid_to >= CURRENT_DATE)
-        AND (merchant_name IS NOT NULL OR canonical_merchant IS NOT NULL)
-      GROUP BY 1, 2
+      WITH linked AS (
+        SELECT
+          m.id,
+          m.slug,
+          m.display_name AS name,
+          m.logo_url,
+          mode() WITHIN GROUP (ORDER BY o.category) AS category,
+          COUNT(*)::int AS offer_count,
+          ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
+          COALESCE(
+            (
+              SELECT ARRAY_AGG(a.alias ORDER BY a.alias)
+              FROM merchant_aliases a
+              WHERE a.merchant_id = m.id
+                AND LOWER(a.alias) <> LOWER(m.display_name)
+            ),
+            ARRAY[]::text[]
+          ) AS aliases
+        FROM merchants m
+        INNER JOIN offers o ON o.merchant_id = m.id
+        WHERE m.status IN ('ACTIVE', 'DRAFT')
+          AND o.db_status = 'PUBLISHED'
+          AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
+        GROUP BY m.id, m.slug, m.display_name, m.logo_url
+      ),
+      unlinked AS (
+        SELECT
+          NULL::uuid AS id,
+          NULL::text AS slug,
+          COALESCE(o.canonical_merchant, o.merchant_name) AS name,
+          NULL::text AS logo_url,
+          o.category,
+          COUNT(*)::int AS offer_count,
+          ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
+          ARRAY_REMOVE(
+            ARRAY_AGG(DISTINCT o.merchant_name),
+            COALESCE(o.canonical_merchant, o.merchant_name)
+          ) AS aliases
+        FROM offers o
+        WHERE o.merchant_id IS NULL
+          AND o.db_status = 'PUBLISHED'
+          AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
+          AND COALESCE(o.canonical_merchant, o.merchant_name) IS NOT NULL
+        GROUP BY 3, 5
+      )
+      SELECT * FROM linked
+      UNION ALL
+      SELECT * FROM unlinked
       ORDER BY offer_count DESC, name ASC
     `;
 
@@ -31,9 +71,48 @@ export class MerchantRepository {
 
   public async getMerchantByName(name: string): Promise<MerchantSummaryDto | null> {
     const trimmed = name.trim();
+    const byEntity = await db.query<MerchantSummaryDto>(
+      `SELECT
+         m.id,
+         m.slug,
+         m.display_name AS name,
+         m.logo_url,
+         mode() WITHIN GROUP (ORDER BY o.category) AS category,
+         COUNT(*)::int AS offer_count,
+         ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
+         COALESCE(
+           (
+             SELECT ARRAY_AGG(a.alias ORDER BY a.alias)
+             FROM merchant_aliases a
+             WHERE a.merchant_id = m.id
+               AND LOWER(a.alias) <> LOWER(m.display_name)
+           ),
+           ARRAY[]::text[]
+         ) AS aliases
+       FROM merchants m
+       LEFT JOIN merchant_aliases al ON al.merchant_id = m.id
+       INNER JOIN offers o ON o.merchant_id = m.id
+       WHERE m.status IN ('ACTIVE', 'DRAFT')
+         AND o.db_status = 'PUBLISHED'
+         AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
+         AND (
+           LOWER(m.display_name) = LOWER($1)
+           OR LOWER(m.slug) = LOWER($1)
+           OR LOWER(al.alias) = LOWER($1)
+         )
+       GROUP BY m.id, m.slug, m.display_name, m.logo_url
+       ORDER BY offer_count DESC
+       LIMIT 1`,
+      [trimmed],
+    );
+    if (byEntity.rows[0]) return byEntity.rows[0];
+
     const sql = `
       SELECT
+        NULL::uuid AS id,
+        NULL::text AS slug,
         COALESCE(canonical_merchant, merchant_name) AS name,
+        NULL::text AS logo_url,
         category,
         COUNT(*)::int AS offer_count,
         ARRAY_AGG(DISTINCT bank ORDER BY bank) AS banks,
@@ -48,7 +127,7 @@ export class MerchantRepository {
           OR canonical_merchant ILIKE ('%' || $1 || '%')
           OR merchant_name ILIKE ('%' || $1 || '%')
         )
-      GROUP BY 1, 2
+      GROUP BY 3, 5
       ORDER BY offer_count DESC
       LIMIT 1
     `;
@@ -57,4 +136,3 @@ export class MerchantRepository {
     return result.rows[0] ?? null;
   }
 }
-

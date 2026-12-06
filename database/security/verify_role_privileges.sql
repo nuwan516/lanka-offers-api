@@ -219,4 +219,18 @@ SELECT
   'INSERT',
   has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'INSERT'),
   false,
-  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END;
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.site_effects_config', 'INSERT') = false THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.merchants',
+  'SELECT',
+  has_table_privilege('lanka_offers_public_api', 'public.merchants', 'SELECT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.merchants', 'SELECT') = true THEN 'PASS' ELSE 'FAIL' END
+UNION ALL
+SELECT
+  'table: public.banks',
+  'SELECT',
+  has_table_privilege('lanka_offers_public_api', 'public.banks', 'SELECT'),
+  true,
+  CASE WHEN has_table_privilege('lanka_offers_public_api', 'public.banks', 'SELECT') = true THEN 'PASS' ELSE 'FAIL' END;

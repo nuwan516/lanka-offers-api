@@ -8,6 +8,32 @@ export const BANNER_PLACEMENTS = [
 
 export type BannerPlacement = (typeof BANNER_PLACEMENTS)[number];
 
+export const BANNER_TYPES = ['PROMOTIONAL', 'FEATURED_OFFERS'] as const;
+export type BannerType = (typeof BANNER_TYPES)[number];
+
+export const FEATURED_MODES = ['MANUAL', 'HIGHEST_DISCOUNT', 'RECENTLY_PUBLISHED'] as const;
+export type FeaturedMode = (typeof FEATURED_MODES)[number];
+
+/** Max slides the homepage hero should render after expanding featured offers. */
+export const MAX_HERO_SLIDES = 5;
+
+/** Compact offer payload for FEATURED_OFFERS slides (snake_case matches /api/offers). */
+export interface BannerFeaturedOffer {
+  id: string;
+  unique_id: string;
+  title: string;
+  bank: string;
+  category: string | null;
+  merchant_name: string | null;
+  merchant_logo_url: string | null;
+  bank_logo_url: string | null;
+  discount_percentage: string | null;
+  image_url: string | null;
+  valid_from: string | null;
+  valid_to: string | null;
+  discount_qualifier?: 'EXACT' | 'UP_TO' | 'UNSPECIFIED';
+}
+
 /** Public banner payload — matches admin PublicBanner / web+mobile clients. */
 export interface PublicBanner {
   id: string;
@@ -19,6 +45,12 @@ export interface PublicBanner {
   placement: BannerPlacement;
   priority: number;
   targetAudience: string | null;
+  bannerType: BannerType;
+  badgeText: string | null;
+  featuredMode: FeaturedMode | null;
+  featuredLimit: number;
+  /** Resolved for FEATURED_OFFERS; empty for PROMOTIONAL. */
+  offers: BannerFeaturedOffer[];
 }
 
 export interface ActiveBannersResponse {
