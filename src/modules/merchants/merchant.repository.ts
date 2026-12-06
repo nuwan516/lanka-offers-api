@@ -22,18 +22,10 @@ function junkNameClause(columnExpr: string): string {
   return JUNK_MERCHANT_NAME_SQL.replaceAll('$NAME$', columnExpr);
 }
 
-const COVER_IMAGE_LINKED = `
-  (
-    SELECT o2.image_url
-    FROM offers o2
-    WHERE o2.merchant_id = m.id
-      AND o2.db_status = 'PUBLISHED'
-      AND (o2.valid_to IS NULL OR o2.valid_to >= CURRENT_DATE)
-      AND o2.image_url IS NOT NULL
-      AND TRIM(o2.image_url) <> ''
-    ORDER BY o2.updated_at DESC NULLS LAST, o2.id ASC
-    LIMIT 1
-  ) AS cover_image_url
+/** First non-empty offer image in the grouped row set (safe under GROUP BY). */
+const COVER_IMAGE_AGG = `
+  (ARRAY_AGG(o.image_url ORDER BY o.updated_at DESC NULLS LAST, o.id ASC)
+    FILTER (WHERE o.image_url IS NOT NULL AND TRIM(o.image_url) <> ''))[1]
 `;
 
 export class MerchantRepository {
@@ -45,7 +37,7 @@ export class MerchantRepository {
           m.slug,
           m.display_name AS name,
           m.logo_url,
-          ${COVER_IMAGE_LINKED},
+          ${COVER_IMAGE_AGG} AS cover_image_url,
           mode() WITHIN GROUP (ORDER BY o.category) AS category,
           COUNT(*)::int AS offer_count,
           ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
@@ -72,19 +64,7 @@ export class MerchantRepository {
           NULL::text AS slug,
           COALESCE(o.canonical_merchant, o.merchant_name) AS name,
           NULL::text AS logo_url,
-          (
-            SELECT o2.image_url
-            FROM offers o2
-            WHERE o2.merchant_id IS NULL
-              AND o2.db_status = 'PUBLISHED'
-              AND (o2.valid_to IS NULL OR o2.valid_to >= CURRENT_DATE)
-              AND COALESCE(o2.canonical_merchant, o2.merchant_name)
-                  = COALESCE(o.canonical_merchant, o.merchant_name)
-              AND o2.image_url IS NOT NULL
-              AND TRIM(o2.image_url) <> ''
-            ORDER BY o2.updated_at DESC NULLS LAST, o2.id ASC
-            LIMIT 1
-          ) AS cover_image_url,
+          ${COVER_IMAGE_AGG} AS cover_image_url,
           o.category,
           COUNT(*)::int AS offer_count,
           ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
@@ -118,7 +98,7 @@ export class MerchantRepository {
          m.slug,
          m.display_name AS name,
          m.logo_url,
-         ${COVER_IMAGE_LINKED},
+         ${COVER_IMAGE_AGG} AS cover_image_url,
          mode() WITHIN GROUP (ORDER BY o.category) AS category,
          COUNT(*)::int AS offer_count,
          ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
@@ -155,22 +135,8 @@ export class MerchantRepository {
         NULL::text AS slug,
         COALESCE(canonical_merchant, merchant_name) AS name,
         NULL::text AS logo_url,
-        (
-          SELECT o2.image_url
-          FROM offers o2
-          WHERE o2.merchant_id IS NULL
-            AND o2.db_status = 'PUBLISHED'
-            AND (o2.valid_to IS NULL OR o2.valid_to >= CURRENT_DATE)
-            AND (
-              LOWER(COALESCE(o2.canonical_merchant, o2.merchant_name)) = LOWER($1)
-              OR LOWER(o2.canonical_merchant) = LOWER($1)
-              OR LOWER(o2.merchant_name) = LOWER($1)
-            )
-            AND o2.image_url IS NOT NULL
-            AND TRIM(o2.image_url) <> ''
-          ORDER BY o2.updated_at DESC NULLS LAST, o2.id ASC
-          LIMIT 1
-        ) AS cover_image_url,
+        (ARRAY_AGG(image_url ORDER BY updated_at DESC NULLS LAST, id ASC)
+          FILTER (WHERE image_url IS NOT NULL AND TRIM(image_url) <> ''))[1] AS cover_image_url,
         category,
         COUNT(*)::int AS offer_count,
         ARRAY_AGG(DISTINCT bank ORDER BY bank) AS banks,
