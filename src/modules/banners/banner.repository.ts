@@ -92,7 +92,10 @@ function mapBanner(row: BannerRow, offers: BannerFeaturedOffer[] = []): PublicBa
 const FEATURED_SELECT = `
   o.id, o.unique_id, o.title, o.bank, o.category, o.merchant_name,
   m.logo_url AS merchant_logo_url,
-  b.logo_url AS bank_logo_url,
+  CASE
+    WHEN b.logo_url ILIKE '%clearbit%' THEN NULL
+    ELSE b.logo_url
+  END AS bank_logo_url,
   o.discount_percentage::TEXT AS discount_percentage,
   o.image_url,
   o.valid_from, o.valid_to,

@@ -5,11 +5,36 @@ export interface MerchantSummaryDto {
   slug: string | null;
   name: string;
   logo_url: string | null;
+  cover_image_url: string | null;
   category: string | null;
   offer_count: number;
   banks: string[];
   aliases: string[];
 }
+
+/** Scrape junk that is not a real shop name (e.g. DFCC/PABC domain leftovers). */
+const JUNK_MERCHANT_NAME_SQL = `
+  LOWER(TRIM($NAME$)) NOT IN ('www', 'http', 'https', 'com', 'lk', 'www.')
+  AND TRIM($NAME$) !~* '^[wW]{3}$'
+`;
+
+function junkNameClause(columnExpr: string): string {
+  return JUNK_MERCHANT_NAME_SQL.replaceAll('$NAME$', columnExpr);
+}
+
+const COVER_IMAGE_LINKED = `
+  (
+    SELECT o2.image_url
+    FROM offers o2
+    WHERE o2.merchant_id = m.id
+      AND o2.db_status = 'PUBLISHED'
+      AND (o2.valid_to IS NULL OR o2.valid_to >= CURRENT_DATE)
+      AND o2.image_url IS NOT NULL
+      AND TRIM(o2.image_url) <> ''
+    ORDER BY o2.updated_at DESC NULLS LAST, o2.id ASC
+    LIMIT 1
+  ) AS cover_image_url
+`;
 
 export class MerchantRepository {
   public async getMerchantSummaries(): Promise<MerchantSummaryDto[]> {
@@ -20,6 +45,7 @@ export class MerchantRepository {
           m.slug,
           m.display_name AS name,
           m.logo_url,
+          ${COVER_IMAGE_LINKED},
           mode() WITHIN GROUP (ORDER BY o.category) AS category,
           COUNT(*)::int AS offer_count,
           ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
@@ -37,6 +63,7 @@ export class MerchantRepository {
         WHERE m.status IN ('ACTIVE', 'DRAFT')
           AND o.db_status = 'PUBLISHED'
           AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
+          AND ${junkNameClause('m.display_name')}
         GROUP BY m.id, m.slug, m.display_name, m.logo_url
       ),
       unlinked AS (
@@ -45,6 +72,19 @@ export class MerchantRepository {
           NULL::text AS slug,
           COALESCE(o.canonical_merchant, o.merchant_name) AS name,
           NULL::text AS logo_url,
+          (
+            SELECT o2.image_url
+            FROM offers o2
+            WHERE o2.merchant_id IS NULL
+              AND o2.db_status = 'PUBLISHED'
+              AND (o2.valid_to IS NULL OR o2.valid_to >= CURRENT_DATE)
+              AND COALESCE(o2.canonical_merchant, o2.merchant_name)
+                  = COALESCE(o.canonical_merchant, o.merchant_name)
+              AND o2.image_url IS NOT NULL
+              AND TRIM(o2.image_url) <> ''
+            ORDER BY o2.updated_at DESC NULLS LAST, o2.id ASC
+            LIMIT 1
+          ) AS cover_image_url,
           o.category,
           COUNT(*)::int AS offer_count,
           ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
@@ -57,7 +97,8 @@ export class MerchantRepository {
           AND o.db_status = 'PUBLISHED'
           AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
           AND COALESCE(o.canonical_merchant, o.merchant_name) IS NOT NULL
-        GROUP BY 3, 5
+          AND ${junkNameClause('COALESCE(o.canonical_merchant, o.merchant_name)')}
+        GROUP BY COALESCE(o.canonical_merchant, o.merchant_name), o.category
       )
       SELECT * FROM linked
       UNION ALL
@@ -77,6 +118,7 @@ export class MerchantRepository {
          m.slug,
          m.display_name AS name,
          m.logo_url,
+         ${COVER_IMAGE_LINKED},
          mode() WITHIN GROUP (ORDER BY o.category) AS category,
          COUNT(*)::int AS offer_count,
          ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
@@ -113,6 +155,22 @@ export class MerchantRepository {
         NULL::text AS slug,
         COALESCE(canonical_merchant, merchant_name) AS name,
         NULL::text AS logo_url,
+        (
+          SELECT o2.image_url
+          FROM offers o2
+          WHERE o2.merchant_id IS NULL
+            AND o2.db_status = 'PUBLISHED'
+            AND (o2.valid_to IS NULL OR o2.valid_to >= CURRENT_DATE)
+            AND (
+              LOWER(COALESCE(o2.canonical_merchant, o2.merchant_name)) = LOWER($1)
+              OR LOWER(o2.canonical_merchant) = LOWER($1)
+              OR LOWER(o2.merchant_name) = LOWER($1)
+            )
+            AND o2.image_url IS NOT NULL
+            AND TRIM(o2.image_url) <> ''
+          ORDER BY o2.updated_at DESC NULLS LAST, o2.id ASC
+          LIMIT 1
+        ) AS cover_image_url,
         category,
         COUNT(*)::int AS offer_count,
         ARRAY_AGG(DISTINCT bank ORDER BY bank) AS banks,
@@ -124,10 +182,8 @@ export class MerchantRepository {
           LOWER(COALESCE(canonical_merchant, merchant_name)) = LOWER($1)
           OR LOWER(canonical_merchant) = LOWER($1)
           OR LOWER(merchant_name) = LOWER($1)
-          OR canonical_merchant ILIKE ('%' || $1 || '%')
-          OR merchant_name ILIKE ('%' || $1 || '%')
         )
-      GROUP BY 3, 5
+      GROUP BY COALESCE(canonical_merchant, merchant_name), category
       ORDER BY offer_count DESC
       LIMIT 1
     `;

@@ -77,7 +77,10 @@ export function buildNearbyOffersQuery(
           o.canonical_merchant,
           o.merchant_id,
           m.logo_url AS merchant_logo_url,
-          bk.logo_url AS bank_logo_url,
+          CASE
+            WHEN bk.logo_url ILIKE '%clearbit%' THEN NULL
+            ELSE bk.logo_url
+          END AS bank_logo_url,
           o.location_scope,
           o.discount_percentage,
           o.valid_from,

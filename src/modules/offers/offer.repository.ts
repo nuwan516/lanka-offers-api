@@ -14,7 +14,10 @@ const PUBLIC_SUMMARY_COLUMNS = `
   o.merchant_name, o.merchant_location, o.canonical_merchant, o.location_scope,
   o.merchant_id,
   m.logo_url AS merchant_logo_url,
-  b.logo_url AS bank_logo_url,
+  CASE
+    WHEN b.logo_url ILIKE '%clearbit%' THEN NULL
+    ELSE b.logo_url
+  END AS bank_logo_url,
   o.discount_percentage, o.valid_from, o.valid_to, o.card_eligibility,
   o.geo_locations, o.geo_status, o.db_status,
   COALESCE(
@@ -62,20 +65,27 @@ export class OfferRepository {
     }
 
     if (options.merchant) {
+      // Exact name/slug/alias only — fuzzy ILIKE pulled sibling merchants
+      // (e.g. "Softlogic Glomark / www.glomark.lk") into the same page.
       const merchantClean = options.merchant.trim();
       conditions.push(
         `(
           LOWER(COALESCE(o.canonical_merchant, o.merchant_name)) = LOWER($${paramIndex})
           OR LOWER(o.canonical_merchant) = LOWER($${paramIndex})
           OR LOWER(o.merchant_name) = LOWER($${paramIndex})
-          OR o.canonical_merchant ILIKE $${paramIndex + 1}
-          OR o.merchant_name ILIKE $${paramIndex + 1}
-          OR m.slug = LOWER($${paramIndex})
+          OR LOWER(m.slug) = LOWER($${paramIndex})
           OR LOWER(m.display_name) = LOWER($${paramIndex})
+          OR o.merchant_id IN (
+            SELECT mx.id FROM merchants mx
+            LEFT JOIN merchant_aliases ax ON ax.merchant_id = mx.id
+            WHERE LOWER(mx.display_name) = LOWER($${paramIndex})
+               OR LOWER(mx.slug) = LOWER($${paramIndex})
+               OR LOWER(ax.alias) = LOWER($${paramIndex})
+          )
         )`
       );
-      params.push(merchantClean, `%${merchantClean}%`);
-      paramIndex += 2;
+      params.push(merchantClean);
+      paramIndex += 1;
     }
 
     if (options.search) {
