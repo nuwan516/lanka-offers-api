@@ -14,6 +14,8 @@ const HIDDEN: PublicSubmitOfferPrompt = {
   thresholdMetric: 'published_offer_count',
   threshold: 100000,
   currentValue: 0,
+  mode: 'feedback',
+  questions: [],
 };
 
 export class SubmitOfferService {

@@ -1,3 +1,5 @@
+import { FEEDBACK_QUESTIONS, type FeedbackQuestion } from './feedback-questions';
+
 export type SubmitOfferThresholdMetric = 'published_offer_count' | 'manual_traction_score';
 
 export interface SubmitOfferPromptConfig {
@@ -23,6 +25,9 @@ export interface PublicSubmitOfferPrompt {
   thresholdMetric: SubmitOfferThresholdMetric;
   threshold: number;
   currentValue: number;
+  /** Always in-app feedback questions (not Play Store). */
+  mode: 'feedback';
+  questions: FeedbackQuestion[];
 }
 
 export function evaluateSubmitOfferPrompt(
@@ -39,10 +44,13 @@ export function evaluateSubmitOfferPrompt(
     title: config.title,
     body: config.body,
     ctaText: config.ctaText,
-    ctaUrl: config.ctaUrl,
+    // Never surface Play Store / external vote URLs — feedback is in-app.
+    ctaUrl: '',
     cooldownDays: config.cooldownDays,
     thresholdMetric: config.thresholdMetric,
     threshold: config.threshold,
     currentValue,
+    mode: 'feedback',
+    questions: FEEDBACK_QUESTIONS,
   };
 }
