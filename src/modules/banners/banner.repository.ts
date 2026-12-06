@@ -111,7 +111,7 @@ const FEATURED_FROM = `
 
 const PUBLISHED_UNEXPIRED = `
   o.db_status = 'PUBLISHED'
-  AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
+  AND (o.valid_to IS NULL OR o.valid_to >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Colombo')::date)
 `;
 
 export class BannerRepository {

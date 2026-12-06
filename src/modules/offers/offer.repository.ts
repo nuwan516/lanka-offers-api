@@ -38,16 +38,37 @@ const PUBLIC_FROM = `
   LEFT JOIN banks b ON b.code = o.bank
 `;
 
+/** Accept YYYY-MM-DD only; reject anything else so bad query params cannot inject. */
+function parseIsoDate(value?: string): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
+  const t = Date.parse(`${trimmed}T00:00:00Z`);
+  if (Number.isNaN(t)) return null;
+  return trimmed;
+}
+
 export class OfferRepository {
   public async findPublishedOffers(
     options: OfferListQueryOptions
   ): Promise<PaginatedResult<PublicOfferSummary>> {
-    const conditions: string[] = [
-      "o.db_status = 'PUBLISHED'",
-      '(o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)',
-    ];
+    const conditions: string[] = ["o.db_status = 'PUBLISHED'"];
     const params: unknown[] = [];
     let paramIndex = 1;
+
+    const activeFrom = parseIsoDate(options.activeFrom);
+    const activeTo = parseIsoDate(options.activeTo);
+    if (activeFrom || activeTo) {
+      // Overlap with [activeFrom, activeTo]; default open ends to the other bound / today.
+      const from = activeFrom ?? activeTo!;
+      const to = activeTo ?? activeFrom!;
+      conditions.push(`(o.valid_from IS NULL OR o.valid_from <= $${paramIndex++})`);
+      params.push(to);
+      conditions.push(`(o.valid_to IS NULL OR o.valid_to >= $${paramIndex++})`);
+      params.push(from);
+    } else {
+      conditions.push('(o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)');
+    }
 
     if (options.bank) {
       conditions.push(`o.bank = $${paramIndex++}`);

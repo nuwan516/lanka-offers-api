@@ -93,6 +93,10 @@ export interface OfferListQueryOptions {
   search?: string;
   merchant?: string;
   locationScope?: string;
+  /** Inclusive calendar date (YYYY-MM-DD). Overlap filter with valid_from/valid_to. */
+  activeFrom?: string;
+  /** Inclusive calendar date (YYYY-MM-DD). Overlap filter with valid_from/valid_to. */
+  activeTo?: string;
   limit?: number;
   offset?: number;
 }
