@@ -1,8 +1,12 @@
 import { BankMetadata, SUPPORTED_BANKS } from '../../config/constants';
 import { db } from '../../infrastructure/db/db-client';
 
-export interface BankWithStats extends BankMetadata {
+export interface BankWithStats extends Omit<BankMetadata, 'logoUrl'> {
   activeOfferCount: number;
+  logoUrl?: string | null;
+  code: string;
+  name: string;
+  cardTypesSupported: ('credit' | 'debit')[];
 }
 
 export class BankService {
@@ -16,11 +20,18 @@ export class BankService {
     `;
 
     try {
-      const countsRes = await db.query<{ bank: string; count: number }>(countsSql);
+      const [countsRes, logosRes] = await Promise.all([
+        db.query<{ bank: string; count: number }>(countsSql),
+        db.query<{ code: string; logo_url: string | null }>(
+          `SELECT code, logo_url FROM banks`,
+        ).catch(() => ({ rows: [] as Array<{ code: string; logo_url: string | null }> })),
+      ]);
       const countsMap = new Map(countsRes.rows.map((r) => [r.bank.toLowerCase(), r.count]));
+      const logoMap = new Map(logosRes.rows.map((r) => [r.code.toLowerCase(), r.logo_url]));
 
       return SUPPORTED_BANKS.map((b) => ({
         ...b,
+        logoUrl: logoMap.get(b.code.toLowerCase()) ?? b.logoUrl ?? null,
         activeOfferCount: countsMap.get(b.code.toLowerCase()) ?? 0,
       }));
     } catch {
@@ -28,6 +39,7 @@ export class BankService {
       return SUPPORTED_BANKS.map((b) => ({
         ...b,
         activeOfferCount: 0,
+        logoUrl: b.logoUrl ?? null,
       }));
     }
   }

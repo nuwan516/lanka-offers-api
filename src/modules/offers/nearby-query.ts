@@ -75,6 +75,9 @@ export function buildNearbyOffersQuery(
           o.merchant_name,
           o.merchant_location,
           o.canonical_merchant,
+          o.merchant_id,
+          m.logo_url AS merchant_logo_url,
+          bk.logo_url AS bank_logo_url,
           o.location_scope,
           o.discount_percentage,
           o.valid_from,
@@ -94,12 +97,15 @@ export function buildNearbyOffersQuery(
           (ST_Distance(b.geom, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) / 1000.0) AS dist_km
         FROM offer_branches b
         INNER JOIN offers o ON o.id = b.offer_id
+        LEFT JOIN merchants m ON m.id = o.merchant_id AND m.status IN ('ACTIVE', 'DRAFT')
+        LEFT JOIN banks bk ON bk.code = o.bank
         ${whereSql}
       ),
       nearest_per_offer AS (
         SELECT DISTINCT ON (id)
           id, unique_id, bank, source_url, title, category, card_type,
-          merchant_name, merchant_location, canonical_merchant, location_scope,
+          merchant_name, merchant_location, canonical_merchant, merchant_id,
+          merchant_logo_url, bank_logo_url, location_scope,
           discount_percentage, valid_from, valid_to, card_eligibility,
           geo_locations, geo_status, db_status, image_url, description,
           booking_required, booking_phone, created_at, updated_at,
@@ -115,7 +121,8 @@ export function buildNearbyOffersQuery(
       )
       SELECT
         id, unique_id, bank, source_url, title, category, card_type,
-        merchant_name, merchant_location, canonical_merchant, location_scope,
+        merchant_name, merchant_location, canonical_merchant, merchant_id,
+        merchant_logo_url, bank_logo_url, location_scope,
         discount_percentage, valid_from, valid_to, card_eligibility,
         geo_locations, geo_status, db_status, image_url, description,
         booking_required, booking_phone, created_at, updated_at,

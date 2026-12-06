@@ -348,9 +348,31 @@
           }
         }
       },
+      "BannerFeaturedOffer": {
+        "type": "object",
+        "required": ["id", "unique_id", "title", "bank"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "unique_id": { "type": "string" },
+          "title": { "type": "string" },
+          "bank": { "type": "string" },
+          "category": { "type": ["string", "null"] },
+          "merchant_name": { "type": ["string", "null"] },
+          "merchant_logo_url": { "type": ["string", "null"] },
+          "bank_logo_url": { "type": ["string", "null"] },
+          "discount_percentage": { "type": ["string", "null"] },
+          "image_url": { "type": ["string", "null"] },
+          "valid_from": { "type": ["string", "null"] },
+          "valid_to": { "type": ["string", "null"] },
+          "discount_qualifier": {
+            "type": "string",
+            "enum": ["EXACT", "UP_TO", "UNSPECIFIED"]
+          }
+        }
+      },
       "PublicBanner": {
         "type": "object",
-        "required": ["id", "title", "placement", "priority"],
+        "required": ["id", "title", "placement", "priority", "bannerType", "offers"],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "title": { "type": "string" },
@@ -360,7 +382,18 @@
           "ctaUrl": { "type": ["string", "null"] },
           "placement": { "type": "string" },
           "priority": { "type": "integer" },
-          "targetAudience": { "type": ["string", "null"] }
+          "targetAudience": { "type": ["string", "null"] },
+          "bannerType": { "type": "string", "enum": ["PROMOTIONAL", "FEATURED_OFFERS"] },
+          "badgeText": { "type": ["string", "null"] },
+          "featuredMode": {
+            "type": ["string", "null"],
+            "enum": ["MANUAL", "HIGHEST_DISCOUNT", "RECENTLY_PUBLISHED", null]
+          },
+          "featuredLimit": { "type": "integer" },
+          "offers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BannerFeaturedOffer" }
+          }
         }
       },
       "ActiveBannersResponse": {

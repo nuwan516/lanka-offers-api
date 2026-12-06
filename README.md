@@ -11,7 +11,7 @@ High-performance, read-oriented, sanitized REST service powering Lanka Offers co
 ---
 
 ## 1. What This Repository Owns
-- Public read-only endpoints (`/api/offers`, `/api/offers/:id`, `/api/merchants`, `/api/banks`, `/api/health`).
+- Public read-only endpoints (`/api/offers`, `/api/offers/:id`, `/api/offers/nearby`, `/api/merchants`, `/api/banks`, `/api/banners/active`, `/api/notifications`, `/api/site-effects`, `/api/submit-offer-prompt`, `/api/health`, `/api/discovery`).
 - Strict consumer data sanitization: Enforces `db_status = 'PUBLISHED'` and non-expired records. Strips all internal scraping metadata, LLM evaluations, manual override audit trails, and internal hashes.
 - Parameterized SQL execution behind clean repository abstractions. Zero SQL in route handlers.
 - High-efficiency database connection pooling against Neon serverless PostgreSQL.
@@ -54,11 +54,15 @@ lanka-offers-backend-api/
 │   │   └── db/                    # Postgres pool (public role)
 │   ├── shared/middleware/         # Correlation ID + error handler
 │   └── modules/
-│       ├── banks/                 # Bank catalog
+│       ├── banks/                 # Bank catalog (+ logo_url)
+│       ├── banners/               # Active consumer banners (promo + featured offers)
+│       ├── discovery/             # Forward-compatible discovery feed
 │       ├── health/                # Liveness / DB health
 │       ├── images/                # Published content-addressed images
-│       ├── merchants/             # Merchant directory
-│       └── offers/                # List, detail, nearby discovery
+│       ├── merchants/             # Merchant directory (+ logo_url)
+│       ├── notifications/         # Push campaign inbox + device register
+│       ├── offers/                # List, detail, nearby discovery
+│       └── site-effects/          # Seasonal overlay config
 ├── database/security/             # Least-privilege role SQL
 ├── scripts/                       # Cutover / privilege verification
 ├── tests/{unit,integration,contract,smoke}/

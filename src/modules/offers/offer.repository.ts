@@ -10,33 +10,29 @@ import {
 import { buildNearbyOffersQuery } from './nearby-query';
 
 const PUBLIC_SUMMARY_COLUMNS = `
-  id, unique_id, bank, source_url, title, category, card_type,
-  merchant_name, merchant_location, canonical_merchant, location_scope,
-  discount_percentage, valid_from, valid_to, card_eligibility,
-  geo_locations, geo_status, db_status,
+  o.id, o.unique_id, o.bank, o.source_url, o.title, o.category, o.card_type,
+  o.merchant_name, o.merchant_location, o.canonical_merchant, o.location_scope,
+  o.merchant_id,
+  m.logo_url AS merchant_logo_url,
+  b.logo_url AS bank_logo_url,
+  o.discount_percentage, o.valid_from, o.valid_to, o.card_eligibility,
+  o.geo_locations, o.geo_status, o.db_status,
   COALESCE(
-    description,
-    title
+    o.description,
+    o.title
   ) AS description,
-  terms,
-  min_spend, max_discount, max_bill_value, installment_plans,
-  recurrence, booking_required, booking_phone, pdf_terms_url, image_url,
-  created_at, updated_at
+  o.terms,
+  o.min_spend, o.max_discount, o.max_bill_value, o.installment_plans,
+  o.recurrence, o.booking_required, o.booking_phone, o.pdf_terms_url, o.image_url,
+  o.created_at, o.updated_at
 `;
 
-const PUBLIC_DETAIL_COLUMNS = `
-  id, unique_id, bank, source_url, title, category, card_type,
-  merchant_name, merchant_location, canonical_merchant, location_scope,
-  discount_percentage, valid_from, valid_to, card_eligibility,
-  geo_locations, geo_status, db_status,
-  COALESCE(
-    description,
-    title
-  ) AS description,
-  terms,
-  min_spend, max_discount, max_bill_value, installment_plans,
-  recurrence, booking_required, booking_phone, pdf_terms_url, image_url,
-  created_at, updated_at
+const PUBLIC_DETAIL_COLUMNS = PUBLIC_SUMMARY_COLUMNS;
+
+const PUBLIC_FROM = `
+  FROM offers o
+  LEFT JOIN merchants m ON m.id = o.merchant_id AND m.status IN ('ACTIVE', 'DRAFT')
+  LEFT JOIN banks b ON b.code = o.bank
 `;
 
 export class OfferRepository {
@@ -44,24 +40,24 @@ export class OfferRepository {
     options: OfferListQueryOptions
   ): Promise<PaginatedResult<PublicOfferSummary>> {
     const conditions: string[] = [
-      "db_status = 'PUBLISHED'",
-      '(valid_to IS NULL OR valid_to >= CURRENT_DATE)',
+      "o.db_status = 'PUBLISHED'",
+      '(o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)',
     ];
     const params: unknown[] = [];
     let paramIndex = 1;
 
     if (options.bank) {
-      conditions.push(`bank = $${paramIndex++}`);
+      conditions.push(`o.bank = $${paramIndex++}`);
       params.push(options.bank.toLowerCase());
     }
 
     if (options.category) {
-      conditions.push(`category ILIKE $${paramIndex++}`);
+      conditions.push(`o.category ILIKE $${paramIndex++}`);
       params.push(options.category);
     }
 
     if (options.locationScope) {
-      conditions.push(`location_scope = $${paramIndex++}`);
+      conditions.push(`o.location_scope = $${paramIndex++}`);
       params.push(options.locationScope);
     }
 
@@ -69,11 +65,13 @@ export class OfferRepository {
       const merchantClean = options.merchant.trim();
       conditions.push(
         `(
-          LOWER(COALESCE(canonical_merchant, merchant_name)) = LOWER($${paramIndex})
-          OR LOWER(canonical_merchant) = LOWER($${paramIndex})
-          OR LOWER(merchant_name) = LOWER($${paramIndex})
-          OR canonical_merchant ILIKE $${paramIndex + 1}
-          OR merchant_name ILIKE $${paramIndex + 1}
+          LOWER(COALESCE(o.canonical_merchant, o.merchant_name)) = LOWER($${paramIndex})
+          OR LOWER(o.canonical_merchant) = LOWER($${paramIndex})
+          OR LOWER(o.merchant_name) = LOWER($${paramIndex})
+          OR o.canonical_merchant ILIKE $${paramIndex + 1}
+          OR o.merchant_name ILIKE $${paramIndex + 1}
+          OR m.slug = LOWER($${paramIndex})
+          OR LOWER(m.display_name) = LOWER($${paramIndex})
         )`
       );
       params.push(merchantClean, `%${merchantClean}%`);
@@ -82,7 +80,7 @@ export class OfferRepository {
 
     if (options.search) {
       conditions.push(
-        `(title ILIKE $${paramIndex} OR merchant_name ILIKE $${paramIndex} OR canonical_merchant ILIKE $${paramIndex})`
+        `(o.title ILIKE $${paramIndex} OR o.merchant_name ILIKE $${paramIndex} OR o.canonical_merchant ILIKE $${paramIndex} OR m.display_name ILIKE $${paramIndex})`
       );
       params.push(`%${options.search}%`);
       paramIndex++;
@@ -98,15 +96,15 @@ export class OfferRepository {
 
     const dataSql = `
       SELECT ${PUBLIC_SUMMARY_COLUMNS}
-      FROM offers
+      ${PUBLIC_FROM}
       ${whereSql}
-      ORDER BY updated_at DESC, id ASC
+      ORDER BY o.updated_at DESC, o.id ASC
       LIMIT $${paramIndex++} OFFSET $${paramIndex++}
     `;
 
     const countSql = `
       SELECT COUNT(*)::int AS count
-      FROM offers
+      ${PUBLIC_FROM}
       ${whereSql}
     `;
 
@@ -155,14 +153,14 @@ export class OfferRepository {
     const isUuid =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrUniqueId);
 
-    const condition = isUuid ? 'id = $1' : 'unique_id = $1';
+    const condition = isUuid ? 'o.id = $1' : 'o.unique_id = $1';
 
     const sql = `
       SELECT ${PUBLIC_DETAIL_COLUMNS}
-      FROM offers
+      ${PUBLIC_FROM}
       WHERE ${condition}
-        AND db_status = 'PUBLISHED'
-        AND (valid_to IS NULL OR valid_to >= CURRENT_DATE)
+        AND o.db_status = 'PUBLISHED'
+        AND (o.valid_to IS NULL OR o.valid_to >= CURRENT_DATE)
       LIMIT 1
     `;
 
