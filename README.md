@@ -125,7 +125,9 @@ lanka-offers-backend-api/
 | `GET` | `/api/images/:key` | Published offer image (content-addressed) |
 | `GET` | `/api/merchants` | List active merchants with published offer counts |
 | `GET` | `/api/banks` | List supported Sri Lankan financial institutions |
+| `GET` | `/api/banners/active` | Active consumer banners for a placement/date window |
+| `GET` | `/api/site-effects` | Active seasonal site effects for consumer clients |
 
-Full documentation: [docs/api.md](docs/api.md) and [src/contracts/openapi.json](src/contracts/openapi.json).
+Docs index: [docs/README.md](docs/README.md). Full contract: [docs/api.md](docs/api.md) and [src/contracts/openapi.json](src/contracts/openapi.json).
 
 Nearby response caching is disabled for Stage 1, including when REDIS_URL is set. Every nearby request checks current publication and expiry in Postgres. Re-enable only with withdrawal-safe invalidation or visibility rechecking.
