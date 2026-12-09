@@ -170,9 +170,20 @@ export function deriveInstallmentPlansFromText(
     }));
 }
 
+const UNPINNABLE_SCOPES = new Set([
+  'ONLINE',
+  'NATIONWIDE',
+  'SELECTED_OUTLETS',
+  'UNRESOLVED',
+]);
+
 /** Additive public fields — bank offers only; never invent other source types. */
 export function enrichPublicOffer<T extends PublicOfferSummary>(offer: T): T {
-  const geo_locations = normalizeGeoLocations(offer.geo_locations);
+  const unpinnable =
+    typeof offer.location_scope === 'string' && UNPINNABLE_SCOPES.has(offer.location_scope);
+  // Critical invariant: never expose invented/stale coordinates for ONLINE,
+  // NATIONWIDE, SELECTED_OUTLETS, or UNRESOLVED offers.
+  const geo_locations = unpinnable ? [] : normalizeGeoLocations(offer.geo_locations);
   const pollutedLocation = isPollutedLocationText(offer.merchant_location);
   const terms =
     asTrimmedString(offer.terms) ??

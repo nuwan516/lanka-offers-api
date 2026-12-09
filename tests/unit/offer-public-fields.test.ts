@@ -132,4 +132,25 @@ describe('offer public additive fields', () => {
     expect(enriched.installment_plans?.map((p) => p.months).sort()).toEqual([3, 6]);
     expect(enriched.installment_plans?.[0]?.description).toMatch(/0%/);
   });
+
+  it('strips stale geo_locations for UNRESOLVED, ONLINE, NATIONWIDE, and SELECTED_OUTLETS', () => {
+    for (const scope of ['UNRESOLVED', 'ONLINE', 'NATIONWIDE', 'SELECTED_OUTLETS']) {
+      const enriched = enrichPublicOffer(
+        baseOffer({
+          location_scope: scope,
+          geo_locations: [
+            {
+              // @ts-expect-error admin-shaped payload
+              latitude: 6.8699,
+              longitude: 79.8768,
+              branchName: 'Kiddoz.lk',
+              formattedAddress: '106/4 Dutugemunu St, Dehiwala-Mount Lavinia',
+            },
+          ] as PublicOfferSummary['geo_locations'],
+        })
+      );
+      expect(enriched.geo_locations).toEqual([]);
+      expect(enriched.location_precision).not.toBe('BRANCH');
+    }
+  });
 });
