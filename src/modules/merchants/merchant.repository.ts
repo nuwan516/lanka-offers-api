@@ -100,7 +100,7 @@ export class MerchantRepository {
          m.logo_url,
          ${COVER_IMAGE_AGG} AS cover_image_url,
          mode() WITHIN GROUP (ORDER BY o.category) AS category,
-         COUNT(*)::int AS offer_count,
+         COUNT(DISTINCT o.id)::int AS offer_count,
          ARRAY_AGG(DISTINCT o.bank ORDER BY o.bank) AS banks,
          COALESCE(
            (
