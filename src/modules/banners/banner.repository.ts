@@ -23,6 +23,8 @@ interface BannerRow {
   featured_mode: FeaturedMode | null;
   featured_offer_ids: string[] | null;
   featured_limit: number;
+  background_color: string | null;
+  text_color: string | null;
 }
 
 interface FeaturedOfferRow {
@@ -85,6 +87,8 @@ function mapBanner(row: BannerRow, offers: BannerFeaturedOffer[] = []): PublicBa
     badgeText: row.badge_text,
     featuredMode: row.featured_mode,
     featuredLimit: row.featured_limit ?? 5,
+    backgroundColor: row.background_color ?? null,
+    textColor: row.text_color ?? null,
     offers,
   };
 }
@@ -119,7 +123,8 @@ export class BannerRepository {
     const result = await db.query<BannerRow>(
       `SELECT id, title, subtitle, image_url, cta_text, cta_url,
               placement, priority, target_audience,
-              banner_type, badge_text, featured_mode, featured_offer_ids, featured_limit
+              banner_type, badge_text, featured_mode, featured_offer_ids, featured_limit,
+              background_color, text_color
        FROM consumer_banners
        WHERE is_active = TRUE
          AND ($1::TEXT IS NULL OR placement = $1)
@@ -134,7 +139,8 @@ export class BannerRepository {
   public async resolveFeaturedOffers(
     mode: FeaturedMode,
     offerIds: string[],
-    limit: number
+    limit: number,
+    coords?: { lat: number; lng: number }
   ): Promise<BannerFeaturedOffer[]> {
     const capped = Math.min(Math.max(limit, 1), 5);
 
@@ -152,7 +158,33 @@ export class BannerRepository {
       return result.rows.map(mapFeaturedOffer);
     }
 
-    if (mode === 'HIGHEST_DISCOUNT') {
+    if (mode === 'NEARBY' && coords) {
+      const result = await db.query<FeaturedOfferRow>(
+        `SELECT ${FEATURED_SELECT}
+         ${FEATURED_FROM}
+         INNER JOIN (
+           SELECT ob.offer_id,
+                  MIN(ST_Distance(
+                    ob.geom::geography,
+                    ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography
+                  )) AS dist_m
+           FROM offer_branches ob
+           WHERE ob.geom IS NOT NULL
+           GROUP BY ob.offer_id
+         ) near_b ON near_b.offer_id = o.id
+         WHERE ${PUBLISHED_UNEXPIRED}
+           AND COALESCE(o.location_scope, '') NOT IN ('ONLINE', 'NATIONWIDE', 'SELECTED_OUTLETS', 'UNRESOLVED')
+         ORDER BY near_b.dist_m ASC, o.discount_percentage DESC NULLS LAST
+         LIMIT $3`,
+        [coords.lng, coords.lat, capped]
+      );
+      if (result.rows.length > 0) {
+        return result.rows.map(mapFeaturedOffer);
+      }
+      // Fall through to HIGHEST_DISCOUNT if no nearby pinned offers found.
+    }
+
+    if (mode === 'HIGHEST_DISCOUNT' || mode === 'NEARBY') {
       const result = await db.query<FeaturedOfferRow>(
         `SELECT ${FEATURED_SELECT}
          ${FEATURED_FROM}

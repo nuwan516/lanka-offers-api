@@ -11,7 +11,10 @@ import {
 export class BannerService {
   constructor(private repository: BannerRepository = new BannerRepository()) {}
 
-  public async getActiveBanners(placementRaw?: string): Promise<ActiveBannersResponse> {
+  public async getActiveBanners(
+    placementRaw?: string,
+    coords?: { lat: number; lng: number }
+  ): Promise<ActiveBannersResponse> {
     let placement: BannerPlacement | undefined;
     if (placementRaw != null && placementRaw !== '') {
       if (!(BANNER_PLACEMENTS as readonly string[]).includes(placementRaw)) {
@@ -30,11 +33,15 @@ export class BannerService {
     const items: PublicBanner[] = [];
 
     for (const row of rows) {
-      if (row.banner_type === 'FEATURED_OFFERS' && row.featured_mode) {
+      if (
+        (row.banner_type === 'FEATURED_OFFERS' || row.banner_type === 'MIXED') &&
+        row.featured_mode
+      ) {
         const offers = await this.repository.resolveFeaturedOffers(
           row.featured_mode,
           row.featured_offer_ids ?? [],
-          row.featured_limit ?? 5
+          row.featured_limit ?? 5,
+          coords
         );
         items.push(this.repository.mapBannerWithOffers(row, offers));
       } else {

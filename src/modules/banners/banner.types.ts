@@ -8,10 +8,10 @@ export const BANNER_PLACEMENTS = [
 
 export type BannerPlacement = (typeof BANNER_PLACEMENTS)[number];
 
-export const BANNER_TYPES = ['PROMOTIONAL', 'FEATURED_OFFERS'] as const;
+export const BANNER_TYPES = ['PROMOTIONAL', 'FEATURED_OFFERS', 'MIXED'] as const;
 export type BannerType = (typeof BANNER_TYPES)[number];
 
-export const FEATURED_MODES = ['MANUAL', 'HIGHEST_DISCOUNT', 'RECENTLY_PUBLISHED'] as const;
+export const FEATURED_MODES = ['MANUAL', 'HIGHEST_DISCOUNT', 'RECENTLY_PUBLISHED', 'NEARBY'] as const;
 export type FeaturedMode = (typeof FEATURED_MODES)[number];
 
 /** Max slides the homepage hero should render after expanding featured offers. */
@@ -49,7 +49,9 @@ export interface PublicBanner {
   badgeText: string | null;
   featuredMode: FeaturedMode | null;
   featuredLimit: number;
-  /** Resolved for FEATURED_OFFERS; empty for PROMOTIONAL. */
+  backgroundColor: string | null;
+  textColor: string | null;
+  /** Resolved for FEATURED_OFFERS and MIXED; empty for PROMOTIONAL. */
   offers: BannerFeaturedOffer[];
 }
 
